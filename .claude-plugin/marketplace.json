@@ -1,0 +1,15 @@
+{
+  "name": "neon-rain-theme",
+  "owner": {
+    "name": "sidhanths"
+  },
+  "plugins": [
+    {
+      "name": "neon-rain",
+      "source": "./"
+    }
+  ],
+  "metadata": {
+    "description": "Neon Rain: a dark cyberpunk theme for the Claude apps."
+  }
+}
