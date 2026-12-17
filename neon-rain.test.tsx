@@ -10,6 +10,7 @@ test('the whole look, with sound and style, is accepted on the first set', async
     return { value: { isDrawn: true, requestId: 'backdrop' } }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('command.register', () => ({ value: { command: 'neon-rain' } }))
 
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
 
@@ -34,4 +35,15 @@ test('the backdrop draws the city on desktop and mobile', async $ => {
     expect(art).toBeDefined()
     await ui.unmount()
   }
+})
+
+test('/neon-rain applies the look again and reports what draws it', async ($, on) => {
+  on('theme.set', () => ({ value: { isDrawn: false, reason: 'no app that draws themes is attached' } }))
+  on('session.surfaces', () => ({ value: ['terminal'] }))
+
+  const ran = await $.command.run({ command: 'neon-rain', args: '' })
+
+  expect(ran.text).toContain('Neon Rain 0.1.1')
+  expect(ran.text).toContain('Drawing this session: terminal')
+  expect(ran.text).toContain('nothing draws it: no app that draws themes is attached')
 })

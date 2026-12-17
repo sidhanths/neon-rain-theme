@@ -1,4 +1,4 @@
-import type { Register, ThemeSetArgs, ThemeSound, ThemeStyle } from 'claude-code'
+import type { EngineInterface, Register, ThemeSetArgs, ThemeSound, ThemeStyle } from 'claude-code'
 
 import { makeColors } from './make-colors.js'
 import { SCENE } from './scene.js'
@@ -126,6 +126,38 @@ const BASE: ThemeSetArgs = {
   backdrop: { scene: SCENE_NAME, glass: { blur: 28, tint: '#0b0918', opacity: 0.62 } },
 }
 
+const VERSION = '0.1.1'
+const LEVELS = ['the full look', 'the look without sound', 'the colors and backdrop only']
+
+// Sets the look and says what came of it. A build that doesn't take sound or
+// style refuses the whole set, so fall back one attribute at a time.
+async function applyTheme($: EngineInterface): Promise<string> {
+  const attempts: ThemeSetArgs[] = [{ ...BASE, style: STYLE, sound: SOUND }, { ...BASE, style: STYLE }, BASE]
+  const refused: string[] = []
+
+  for (const [index, look] of attempts.entries()) {
+    try {
+      const set = await $.theme.set(look)
+      const level = LEVELS[index] ?? 'the look'
+      const before = refused.length > 0 ? ` (refused first: ${refused.join(' | ')})` : ''
+
+      if (!set.isDrawn) {
+        $.ui.status(`Neon Rain: ${set.reason}`)
+
+        return `Set ${level}, but nothing draws it: ${set.reason}${before}`
+      }
+      $.ui.status(undefined)
+
+      return `Set ${level}, and an app that draws themes is attached${before}.`
+    } catch (error) {
+      refused.push(String(error))
+      $.ui.log(`neon-rain: ${String(error)}`)
+    }
+  }
+
+  return `Every version of the look was refused: ${refused.join(' | ')}`
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const unpainted = problems.find(line => line.startsWith("Desktop won't paint"))
@@ -133,25 +165,27 @@ export const register: Register = on => {
     if (unpainted !== undefined) {
       $.ui.toast(unpainted)
     }
-
-    // A build that doesn't take sound or style refuses the whole set, so fall
-    // back one attribute at a time.
-    const attempts: ThemeSetArgs[] = [{ ...BASE, style: STYLE, sound: SOUND }, { ...BASE, style: STYLE }, BASE]
-
-    for (const look of attempts) {
-      try {
-        const set = await $.theme.set(look)
-
-        if (!set.isDrawn) {
-          $.ui.status(set.reason)
-        }
-        break
-      } catch (error) {
-        $.ui.log(`neon-rain: ${String(error)}`)
-      }
-    }
+    await $.command.register({
+      name: 'neon-rain',
+      description: 'Apply the Neon Rain theme again and show whether the app is drawing it',
+    })
+    await applyTheme($)
 
     return next(e)
+  })
+
+  on('command.run', { command: 'neon-rain' }, async $ => {
+    const surfaces = await $.session.surfaces()
+    const report = await applyTheme($)
+
+    return {
+      text: [
+        `Neon Rain ${VERSION}`,
+        `Drawing this session: ${surfaces.length > 0 ? surfaces.join(', ') : 'nothing attached'}`,
+        report,
+      ].join('\n'),
+      isTextDisplayOnly: true,
+    }
   })
 
   on('ui.render', { component: 'Backdrop' }, ($, e, next) => {
